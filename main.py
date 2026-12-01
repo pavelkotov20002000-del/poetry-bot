@@ -331,6 +331,8 @@ async def password_input(message: Message, state: FSMContext, bot: Bot):
     if success:
         grant(message.from_user.id)
     await state.update_data(attempts=attempts, success=success)
+    # Delete the submitted password immediately, not only after OK.
+    await delete_user_message(message)
     await state.set_state(Flow.auth_result)
     txt = '✅ Пароль верный! Нажмите ОК.' if success else '❌ Неверный пароль. Нажмите ОК для новой попытки.'
     await show(bot, message.chat.id, message.from_user.id, txt,
@@ -342,6 +344,7 @@ async def auth_extra(message: Message, state: FSMContext, bot: Bot):
     # If user sends more secrets before clicking OK, remember and remove them as well.
     data = await state.get_data()
     await state.update_data(attempts=data.get('attempts', [])+[message.message_id])
+    await delete_user_message(message)
 
 
 @router.message(Flow.title)
@@ -375,8 +378,8 @@ async def input_field(message: Message, state: FSMContext, bot: Bot):
 
 @router.message()
 async def unexpected(message: Message):
-    # Unsolicited user messages are left untouched; /start restores the UI.
-    pass
+    # Remove any other user message as well (text, image, sticker, voice, etc.).
+    await delete_user_message(message)
 
 
 async def main():
